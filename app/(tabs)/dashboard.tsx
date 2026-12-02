@@ -246,6 +246,18 @@ export default function HomeDashboardScreen() {
       : fixture.homeTeamName
     : null;
 
+  const openMyMatch = () => {
+    if (!fixture) {
+      router.push('/(tabs)/league/matches');
+      return;
+    }
+    router.push({ pathname: '/(tabs)/league/matches', params: {
+      fixtureId: fixture.id,
+      gameweek: String(fixture.gameweek),
+      side: fixture.awayUserId === currentUserId ? 'AWAY' : 'HOME',
+    } } as any);
+  };
+
   const selectLeague = async (membership: HomeLeagueMembership) => {
     setLeaguePickerOpen(false);
     if (membership.leagueId !== activeLeagueId) {
@@ -310,7 +322,7 @@ export default function HomeDashboardScreen() {
   const fixtureCard = (
     <TouchableOpacity
       style={[styles.fixtureCard, isDesktop && styles.fixtureCardDesktop]}
-      onPress={() => router.push('/(tabs)/league/matches')}
+      onPress={openMyMatch}
       activeOpacity={0.8}
     >
       <View style={styles.cardHeadingRow}>
@@ -376,7 +388,7 @@ export default function HomeDashboardScreen() {
         <View style={styles.liveTitleRow}>
           {fixtureIsLive ? <View style={styles.liveDot} /> : <Ionicons name="calendar-outline" size={13} color={appColors.accent} />}
           <Text style={styles.liveMatchesEyebrow}>
-            GAMEWEEK {gameweek?.gameweek || '—'} {fixtureIsLive ? 'LIVE' : fixtureAwaitingConfirmation ? 'SCORES CHECKING' : fixture?.isFinished ? 'COMPLETE' : 'NEXT UP'}
+            PREMIER LEAGUE · GW{gameweek?.gameweek || '—'} {fixtureIsLive ? 'LIVE' : fixtureAwaitingConfirmation ? 'SCORES CHECKING' : fixture?.isFinished ? 'COMPLETE' : 'NEXT UP'}
           </Text>
         </View>
         <Text style={styles.liveScoreRibbonMeta}>{orderedPremierLeagueFixtures.length} FIXTURES</Text>
@@ -396,7 +408,9 @@ export default function HomeDashboardScreen() {
     </View>
   ) : null;
 
-  const leagueMatchesLiveCard = fixtureIsLive ? (
+  const otherLeagueFixtures = fixtures.filter(item => !item.isLeagueAverage
+    && (!currentUserId || (item.homeUserId !== currentUserId && item.awayUserId !== currentUserId)));
+  const leagueMatchesLiveCard = fixtureIsLive && otherLeagueFixtures.length > 0 ? (
     <View style={styles.liveLeagueMatchesCard}>
       <View style={styles.liveLeagueMatchesHeading}>
         <View>
@@ -404,7 +418,7 @@ export default function HomeDashboardScreen() {
             <View style={styles.liveDot} />
             <Text style={styles.liveMatchesEyebrow}>GAMEWEEK {gameweek?.gameweek || '—'} LIVE</Text>
           </View>
-          <Text style={styles.liveMatchesTitle}>League matches live</Text>
+          <Text style={styles.liveMatchesTitle}>Other league matches</Text>
         </View>
         <TouchableOpacity
           style={styles.liveMatchesViewAll}
@@ -417,27 +431,25 @@ export default function HomeDashboardScreen() {
       </View>
 
       <View style={styles.liveMatchList}>
-        {fixtures.filter(item => !item.isLeagueAverage).map(item => {
-          const isMyFixture = item.homeUserId === currentUserId || item.awayUserId === currentUserId;
+        {otherLeagueFixtures.map(item => {
           return (
             <TouchableOpacity
               key={item.id}
-              style={[styles.liveMatchRow, isMyFixture && styles.liveMatchRowMine]}
+              style={styles.liveMatchRow}
               onPress={() => router.push({ pathname: '/(tabs)/league/matches', params: { fixtureId: item.id, gameweek: String(item.gameweek) } } as any)}
               activeOpacity={0.78}
               accessibilityLabel={`View ${item.homeTeamName} versus ${item.awayTeamName}`}
             >
               <View style={styles.liveMatchTeam}>
-                <Text style={[styles.liveMatchTeamName, item.homeUserId === currentUserId && styles.liveMatchTeamNameMine]} numberOfLines={1}>
+                <Text style={styles.liveMatchTeamName} numberOfLines={1}>
                   {item.homeTeamName}
                 </Text>
               </View>
               <View style={styles.liveMatchScoreWrap}>
                 <Text style={styles.liveMatchScore}>{item.homeScore}–{item.awayScore}</Text>
-                {isMyFixture ? <Text style={styles.liveMatchYouLabel}>YOUR MATCH</Text> : null}
               </View>
               <View style={[styles.liveMatchTeam, styles.liveMatchTeamAway]}>
-                <Text style={[styles.liveMatchTeamName, styles.liveMatchTeamNameAway, item.awayUserId === currentUserId && styles.liveMatchTeamNameMine]} numberOfLines={1}>
+                <Text style={[styles.liveMatchTeamName, styles.liveMatchTeamNameAway]} numberOfLines={1}>
                   {item.awayTeamName}
                 </Text>
               </View>
@@ -629,7 +641,7 @@ export default function HomeDashboardScreen() {
             </TouchableOpacity>
           ) : null}
 
-          {draftCompleted && chronicle ? (
+          {draftCompleted && chronicle && !fixtureIsLive ? (
             <TouchableOpacity
               style={styles.chronicleStrip}
               onPress={() => router.push({ pathname: '/league-chronicle', params: { leagueId: activeLeagueId || '', gameweek: chronicle.gameweek } })}
@@ -813,7 +825,7 @@ export default function HomeDashboardScreen() {
               ) : (
                 <View style={[styles.mobileDashboard, isWeb && styles.mobileDashboardWeb]}>
                   <View style={styles.mobileMatchCard}>
-                    <TouchableOpacity onPress={() => router.push('/(tabs)/league/matches')} activeOpacity={0.8} style={styles.mobileMatchPressArea}>
+                    <TouchableOpacity onPress={openMyMatch} activeOpacity={0.8} style={styles.mobileMatchPressArea} accessibilityLabel="View your matchup and player points">
                     <View style={styles.mobileMatchHeading}>
                       <View>
                         <Text style={styles.eyebrow}>

@@ -76,7 +76,8 @@ export default function MatchesScreen() {
   const {
     fixtureId: fixtureIdParam,
     gameweek: gameweekParam,
-  } = useLocalSearchParams<{ fixtureId?: string | string[]; gameweek?: string | string[] }>();
+    side: sideParam,
+  } = useLocalSearchParams<{ fixtureId?: string | string[]; gameweek?: string | string[]; side?: string | string[] }>();
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
@@ -105,6 +106,7 @@ export default function MatchesScreen() {
 
   const cachedLeagueId = useRef<string | null>(null);
   const rosterPagerRefs = useRef<Record<string, ScrollView | null>>({});
+  const requestedMatchAppliedRef = useRef<string | null>(null);
   const pulseAnim = useRef(new Animated.Value(0.3)).current;
   const screenActiveRef = useRef(false);
   const contextRequestRef = useRef(0);
@@ -128,6 +130,7 @@ export default function MatchesScreen() {
   useFocusEffect(
     useCallback(() => {
       screenActiveRef.current = true;
+      requestedMatchAppliedRef.current = null;
       void initMatchdayContext();
       return () => {
         screenActiveRef.current = false;
@@ -155,11 +158,14 @@ export default function MatchesScreen() {
 
   useEffect(() => {
     const requestedFixtureId = Array.isArray(fixtureIdParam) ? fixtureIdParam[0] : fixtureIdParam;
-    if (requestedFixtureId && matchups.some(match => match.id === requestedFixtureId)) {
+    const requestedSide = Array.isArray(sideParam) ? sideParam[0] : sideParam;
+    const requestKey = `${requestedFixtureId || ''}:${requestedSide || ''}`;
+    if (requestedFixtureId && requestedMatchAppliedRef.current !== requestKey && matchups.some(match => match.id === requestedFixtureId)) {
+      requestedMatchAppliedRef.current = requestKey;
       setExpandedMatchupId(requestedFixtureId);
-      setActiveRosterSides(current => current[requestedFixtureId] ? current : { ...current, [requestedFixtureId]: 'HOME' });
+      setActiveRosterSides(current => ({ ...current, [requestedFixtureId]: requestedSide === 'AWAY' ? 'AWAY' : 'HOME' }));
     }
-  }, [fixtureIdParam, matchups]);
+  }, [fixtureIdParam, matchups, sideParam]);
 
   useEffect(() => {
     const rawGameweek = Array.isArray(gameweekParam) ? gameweekParam[0] : gameweekParam;
@@ -849,7 +855,10 @@ export default function MatchesScreen() {
               </Text>
             </View>
           ) : (
-            matchups.map((match) => {
+            [...matchups].sort((a, b) => {
+              const requestedId = Array.isArray(fixtureIdParam) ? fixtureIdParam[0] : fixtureIdParam;
+              return Number(b.id === requestedId) - Number(a.id === requestedId);
+            }).map((match) => {
               const isExpanded = expandedMatchupId === match.id;
               const rosterDisplayMode = rosterDisplayModes[match.id] || 'PITCH';
 
