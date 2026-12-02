@@ -240,7 +240,7 @@ export default function SquadScreen() {
     else setLoading(true);
 
     try {
-      const [rosterResponse, memberResponse, leagueResponse, gameweekResponse, auditResponse, fixturesResponse] = await Promise.all([
+      const [rosterResponse, memberResponse, leagueResponse, gameweekResponse, auditResponse, fixturesResponse, overridesResponse] = await Promise.all([
         supabase
           .from('rosters')
           .select('id, player_id, is_starting, is_gk, bench_order, is_transfer_listed, trade_note, players(*)')
@@ -282,10 +282,12 @@ export default function SquadScreen() {
           .not('kickoff_time', 'is', null)
           .order('gameweek', { ascending: true })
           .order('kickoff_time', { ascending: true }),
+        supabase.from('league_player_overrides').select('player_id, custom_position').eq('league_id', activeLeagueId),
       ]);
 
-      const requestError = rosterResponse.error || memberResponse.error || leagueResponse.error;
+      const requestError = rosterResponse.error || memberResponse.error || leagueResponse.error || overridesResponse.error;
       if (requestError) throw requestError;
+      const leaguePositions = new Map<number, string>((overridesResponse.data || []).map(row => [Number(row.player_id), row.custom_position]));
 
       const nextFixtureByTeam = new Map<number, string>();
       (fixturesResponse.data || []).forEach((fixture: any) => {
@@ -311,7 +313,7 @@ export default function SquadScreen() {
           players: (() => {
             const player = Array.isArray(item.players) ? item.players[0] : item.players;
             return player
-              ? { ...player, next_fixture: nextFixtureByTeam.get(Number(player.team_id)) || null }
+              ? { ...player, element_type: leaguePositions.get(Number(player.id)) || player.element_type, next_fixture: nextFixtureByTeam.get(Number(player.team_id)) || null }
               : player;
           })(),
         }))
@@ -370,6 +372,7 @@ export default function SquadScreen() {
                 Number(player.id),
                 {
                   ...player,
+                  element_type: leaguePositions.get(Number(player.id)) || player.element_type,
                   next_fixture: nextFixtureByTeam.get(Number(player.team_id)) || null,
                 } as PlayerData,
               ])

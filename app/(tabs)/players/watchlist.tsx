@@ -108,10 +108,12 @@ export default function WatchlistScreen() {
 
       // 3. Fetch positional overrides for this active league
       let overridesMap: Record<number, string> = {};
-      const { data: overridesData } = await supabase
+      const { data: overridesData, error: overridesError } = await supabase
         .from('league_player_overrides')
         .select('player_id, custom_position')
         .eq('league_id', currentLeagueId);
+
+      if (overridesError) throw overridesError;
 
       if (overridesData) {
         overridesData.forEach(o => { overridesMap[o.player_id] = o.custom_position; });

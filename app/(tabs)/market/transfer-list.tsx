@@ -127,6 +127,11 @@ const syncMarketDataEngine = async () => {
 
     const currentLeagueId = leagueId;
 
+    const { data: overrides, error: overridesError } = await supabase
+      .from('league_player_overrides').select('player_id, custom_position').eq('league_id', currentLeagueId);
+    if (overridesError) throw overridesError;
+    const positions = new Map<number, string>((overrides || []).map(row => [Number(row.player_id), row.custom_position]));
+
     const { data: rosterData, error: rosterErr } = await supabase
       .from('rosters')
       .select(`
@@ -156,9 +161,10 @@ const syncMarketDataEngine = async () => {
         user_id: item.user_id,
         is_transfer_listed: item.is_transfer_listed,
         trade_note: item.trade_note,
-        players: Array.isArray(item.players)
-          ? item.players[0]
-          : item.players,
+        players: (() => {
+          const player = Array.isArray(item.players) ? item.players[0] : item.players;
+          return player ? { ...player, element_type: positions.get(Number(player.id)) || player.element_type } : null;
+        })(),
       }))
       .filter((rosterItem) => rosterItem.players !== null) as RosterItem[];
 

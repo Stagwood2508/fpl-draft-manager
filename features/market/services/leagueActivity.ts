@@ -90,16 +90,23 @@ export async function getLeagueActivity(leagueId: string, perSourceLimit?: numbe
     freeAgentQuery = freeAgentQuery.limit(perSourceLimit);
   }
 
-  const [membersResponse, waiverResponse, transactionResponse, freeAgentResponse] = await Promise.all([
+  const [membersResponse, waiverResponse, transactionResponse, freeAgentResponse, overridesResponse] = await Promise.all([
     supabase.from('league_members').select('user_id, team_name').eq('league_id', leagueId),
     waiverQuery,
     transactionQuery,
     freeAgentQuery,
+    supabase.from('league_player_overrides').select('player_id, custom_position').eq('league_id', leagueId),
   ]);
 
   if (membersResponse.error) throw membersResponse.error;
   if (waiverResponse.error) throw waiverResponse.error;
   if (transactionResponse.error) throw transactionResponse.error;
+  if (overridesResponse.error) throw overridesResponse.error;
+
+  const positions = new Map<number, string>((overridesResponse.data || []).map(row => [Number(row.player_id), row.custom_position]));
+  const withLeaguePosition = (player: LeagueActivityPlayer): LeagueActivityPlayer => ({
+    ...player, element_type: positions.get(Number(player.id)) || player.element_type,
+  });
 
   const memberMap = new Map(
     ((membersResponse.data || []) as MemberSummary[]).map(member => [
@@ -171,7 +178,11 @@ export async function getLeagueActivity(leagueId: string, perSourceLimit?: numbe
     };
   });
 
-  return [...waiverActivities, ...ledgerActivities, ...freeAgentActivities].sort(
+  return [...waiverActivities, ...ledgerActivities, ...freeAgentActivities].map(item => ({
+    ...item,
+    playersIn: item.playersIn.map(withLeaguePosition),
+    playersOut: item.playersOut.map(withLeaguePosition),
+  })).sort(
     (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
   );
 }

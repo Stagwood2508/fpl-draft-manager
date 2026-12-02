@@ -195,6 +195,7 @@ export default function TransactionsScreen() {
   }, [tab]);
 
   const [myRoster, setMyRoster] = useState<PlayerAsset[]>([]);
+  const [leaguePositions, setLeaguePositions] = useState<Record<number, string>>({});
   const [pendingRequests, setPendingRequests] = useState<TransactionRecord[]>([]);
 
   const [pendingWaiverClaims, setPendingWaiverClaims] = useState<WaiverClaim[]>([]);
@@ -305,6 +306,14 @@ if (!leagueId) {
 
 const currentLeagueId = leagueId;
 
+      const { data: positionOverrides, error: positionOverridesError } = await supabase
+        .from('league_player_overrides').select('player_id, custom_position').eq('league_id', currentLeagueId);
+      if (positionOverridesError) throw positionOverridesError;
+      const positions: Record<number, string> = {};
+      (positionOverrides || []).forEach(row => { positions[Number(row.player_id)] = row.custom_position; });
+      setLeaguePositions(positions);
+      const leaguePlayer = (player: any) => player ? { ...player, element_type: positions[Number(player.id)] || player.element_type } : player;
+
       const { data: rosterSettingsData } = await supabase
         .from('league_settings')
         .select('roster_type')
@@ -347,7 +356,7 @@ const currentLeagueId = leagueId;
         .select('players(*)')
         .eq('league_id', currentLeagueId)
         .eq('user_id', userId);
-      setMyRoster((myRosterData?.map(r => Array.isArray(r.players) ? r.players[0] : r.players).filter(Boolean) || []) as unknown as PlayerAsset[]);
+      setMyRoster((myRosterData?.map(r => leaguePlayer(Array.isArray(r.players) ? r.players[0] : r.players)).filter(Boolean) || []) as unknown as PlayerAsset[]);
 
       const { data: txnData } = await supabase
         .from('transactions')
@@ -362,7 +371,11 @@ const currentLeagueId = leagueId;
         `)
         .eq('league_id', currentLeagueId)
         .order('created_at', { ascending: false });
-      const visibleTransactions = ((txnData || []) as unknown as TransactionRecord[]).filter(transaction =>
+      const visibleTransactions = ((txnData || []) as unknown as TransactionRecord[]).map(transaction => ({
+        ...transaction,
+        player_in: leaguePlayer(transaction.player_in),
+        player_out: leaguePlayer(transaction.player_out),
+      })).filter(transaction =>
         String(transaction.status).toUpperCase() !== 'PENDING' ||
         transaction.sender_id === userId ||
         transaction.receiver_id === userId
@@ -393,8 +406,8 @@ const currentLeagueId = leagueId;
         const formatted = (claimsData || []).map((item: any) => ({
           id: item.id,
           priority_order: item.priority_order,
-          add_player: Array.isArray(item.add_player) ? item.add_player[0] : item.add_player,
-          drop_player: Array.isArray(item.drop_player) ? item.drop_player[0] : item.drop_player,
+          add_player: leaguePlayer(Array.isArray(item.add_player) ? item.add_player[0] : item.add_player),
+          drop_player: leaguePlayer(Array.isArray(item.drop_player) ? item.drop_player[0] : item.drop_player),
         })) as WaiverClaim[];
 
         setPendingWaiverClaims(formatted);
@@ -629,10 +642,13 @@ const handleCounterTradeOffer = async (
         )
         .filter(Boolean) || []
     ) as PlayerAsset[];
+    const effectiveRivalRoster = parsedRivalRoster.map(player => ({
+      ...player, element_type: leaguePositions[Number(player.id)] || player.element_type,
+    }));
 
     setMyCounterRoster(sortRosterByPosition(myRoster));
     setRivalCounterRoster(
-      sortRosterByPosition(parsedRivalRoster)
+      sortRosterByPosition(effectiveRivalRoster)
     );
 
     // You are offering these players.

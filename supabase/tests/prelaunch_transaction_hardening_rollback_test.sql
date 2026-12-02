@@ -104,7 +104,13 @@ begin
   ) values (
     v_league, 38, pg_catalog.now() + interval '2 hours',
     pg_catalog.now() + interval '1 hour', false, true, false, 'WAIVERS_OPEN'
-  );
+  ) on conflict (league_id, gameweek) do update
+  set gw_deadline = excluded.gw_deadline,
+      waiver_deadline = excluded.waiver_deadline,
+      is_waiver_processed = excluded.is_waiver_processed,
+      is_current = excluded.is_current,
+      is_finished = excluded.is_finished,
+      status = excluded.status;
 
   insert into public.rosters (
     league_id, user_id, player_id, is_gk, is_starting, bench_order, is_starter
