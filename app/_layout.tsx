@@ -28,6 +28,7 @@ import { useAppTheme } from '@/features/appearance/hooks/useAppTheme';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { installGlobalErrorReporting } from '@/utils/errorReporting';
 import AppLaunchScreen from '@/components/AppLaunchScreen';
+import FloatingLiveButton from '@/features/live/components/FloatingLiveButton';
 import { configurePushPresentation, notificationDestination, refreshPushRegistration } from '@/features/notifications/services/pushNotifications';
 import {
   configureTradeNotificationActions,
@@ -330,6 +331,7 @@ function RootLayoutContent() {
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="live-centre" options={{ headerShown: false }} />
           <Stack.Screen name="notifications" options={{ headerShown: false }} />
           <Stack.Screen name="privacy" options={{ headerShown: false }} />
           <Stack.Screen name="delete-account" options={{ headerShown: false }} />
@@ -347,6 +349,8 @@ function RootLayoutContent() {
           <Stack.Screen name="(admin)/cup-wizard" options={{ title: 'CREATE CUP' }} />
           <Stack.Screen name="draft-room/index" options={{ headerShown: false }} />
         </Stack>
+
+        {appReady && <FloatingLiveButton />}
 
         {resolvedMode === 'dark' && (
           <View pointerEvents="none" style={styles.edgeHighlight} />
