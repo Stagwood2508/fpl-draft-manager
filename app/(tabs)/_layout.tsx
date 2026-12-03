@@ -228,12 +228,13 @@ tabBarLabelStyle: {
         }}
       />
 
-      {/* Existing route, available programmatically but not as a main tab */}
       <Tabs.Screen
         name="stats"
         options={{
-          href: null,
           title: 'STATS',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'bar-chart' : 'bar-chart-outline'} color={color} size={size} />
+          ),
         }}
       />
     </Tabs>
