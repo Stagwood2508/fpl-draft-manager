@@ -44,6 +44,10 @@ export default function LeagueLayout() {
         }}
       />
       <MaterialTopTabs.Screen
+        name="squads"
+        options={{ title: 'SQUADS' }}
+      />
+      <MaterialTopTabs.Screen
         name="cups"
         options={{
           title: 'CUPS',
