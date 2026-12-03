@@ -9,7 +9,7 @@ import { useAppSession } from '@/features/account/hooks/useAppSession';
 import { useAppTheme } from '@/features/appearance/hooks/useAppTheme';
 import { supabase } from '@/utils/supabase';
 import { getPlayerAvailabilityMarker } from '@/utils/playerAvailability';
-import { averageSquadDifficulty } from '@/features/home/squadFixtureDifficulty';
+import { averageSquadDifficulty, relativeDifficultyBands } from '@/features/home/squadFixtureDifficulty';
 
 type Player = { id: number; web_name: string; element_type: string; team_id: number | null; team_short_name: string | null; code: number | null; photo_code: number | null; status: string | null; chance_of_playing_next_round: number | null; news: string | null };
 type Team = { user_id: string; team_name: string; rank: number | null; players: Player[] };
@@ -83,22 +83,28 @@ export default function LeagueSquadsScreen() {
     ? ['#68e5ba', '#b7de78', '#f4cb72', '#ffa47b', '#ff8290']
     : ['#087451', '#577317', '#805300', '#a4431c', '#b22940'];
   const averageLabels = ['EASIEST', 'EASIER', 'MODERATE', 'HARDER', 'HARDEST'];
+  const squadAverages = teams.map(team => averageSquadDifficulty(team.players.map(player => fixturesFor(player).map(fixture => fixture.difficulty))));
+  const relativeBands = relativeDifficultyBands(squadAverages.map(result => result.average));
+  const displayedAverages = squadAverages.map(result => result.average === null ? null : Number(result.average.toFixed(1))).filter((value): value is number => value !== null);
+  const allAveragesEqual = new Set(displayedAverages).size <= 1;
 
   if (loading) return <View style={styles.center}><ActivityIndicator color={colors.accent} /></View>;
   return <View style={styles.container}>
     <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}>
       <View style={styles.intro}><View style={styles.introText}><Text style={styles.eyebrow}>LEAGUE SCOUT</Text><Text style={styles.title}>Squad fixtures</Text><Text style={styles.subtitle}>Compare your league’s squads for the gameweek ahead.</Text></View><Ionicons name="people-outline" size={26} color={colors.accent} /></View>
       <View style={styles.weekBar}><Text style={styles.weekLabel}>GAMEWEEK</Text><View style={styles.weekControls}><TouchableOpacity disabled={weekIndex <= 0} onPress={() => setGameweek(gameweeks[weekIndex - 1])} accessibilityLabel="Previous gameweek" style={styles.weekButton}><Ionicons name="chevron-back" size={19} color={weekIndex <= 0 ? colors.textDisabled : colors.accent} /></TouchableOpacity><Text style={styles.weekValue}>GW {gameweek || '—'}</Text><TouchableOpacity disabled={weekIndex < 0 || weekIndex >= gameweeks.length - 1} onPress={() => setGameweek(gameweeks[weekIndex + 1])} accessibilityLabel="Next gameweek" style={styles.weekButton}><Ionicons name="chevron-forward" size={19} color={weekIndex < 0 || weekIndex >= gameweeks.length - 1 ? colors.textDisabled : colors.accent} /></TouchableOpacity></View></View>
-      <Text style={styles.explainer}>Average difficulty covers the whole current squad. 1 is easiest, 5 is hardest; players without a rated fixture are excluded. Multiple fixtures are averaged per player.</Text>
+      <Text style={styles.explainer}>Colours compare squad averages in this league for the selected gameweek. Players without a rated fixture are excluded; multiple fixtures are averaged per player.</Text>
       <View style={styles.scale} accessibilityLabel="Average difficulty colour scale, easiest to hardest"><Text style={styles.scaleLabel}>EASIEST</Text>{averageTones.map((color, index) => <View key={index} style={[styles.scaleMark, { backgroundColor: color }]} />)}<Text style={styles.scaleLabel}>HARDEST</Text></View>
-      {error ? <TouchableOpacity onPress={() => void load()}><Text style={styles.message}>{error} Tap to retry.</Text></TouchableOpacity> : teams.length === 0 ? <Text style={styles.message}>No league squads are available yet.</Text> : teams.map(team => {
-        const { average: avg, ratedPlayers } = averageSquadDifficulty(team.players.map(player => fixturesFor(player).map(f => f.difficulty)));
-        const difficultyIndex = avg === null ? null : Math.max(0, Math.min(4, Math.round(Number(avg.toFixed(1))) - 1));
+      {error ? <TouchableOpacity onPress={() => void load()}><Text style={styles.message}>{error} Tap to retry.</Text></TouchableOpacity> : teams.length === 0 ? <Text style={styles.message}>No league squads are available yet.</Text> : teams.map((team, teamIndex) => {
+        const { average: avg, ratedPlayers } = squadAverages[teamIndex];
+        const difficultyIndex = relativeBands[teamIndex];
+        const displayedAverage = avg === null ? null : Number(avg.toFixed(1));
+        const difficultyLabel = difficultyIndex === null || displayedAverage === null ? 'NO DATA' : allAveragesEqual ? 'EQUAL' : displayedAverage === Math.min(...displayedAverages) ? 'EASIEST' : displayedAverage === Math.max(...displayedAverages) ? 'HARDEST' : averageLabels[Math.max(1, Math.min(3, difficultyIndex))];
         const isOpen = expanded === team.user_id;
         return <View key={team.user_id} style={[styles.card, team.user_id === currentUserId && styles.ownCard]}>
           <TouchableOpacity style={styles.cardHeader} onPress={() => setExpanded(isOpen ? null : team.user_id)} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} accessibilityLabel={`${team.team_name}, ${isOpen ? 'collapse' : 'expand'} squad fixtures`}>
             <View style={styles.teamCopy}><Text style={styles.teamEyebrow}>{team.user_id === currentUserId ? 'YOUR SQUAD' : team.rank ? `LEAGUE POSITION ${team.rank}` : 'LEAGUE SQUAD'}</Text><Text style={styles.teamName} numberOfLines={1}>{team.team_name}</Text><Text style={styles.teamMeta}>{ratedPlayers}/{team.players.length} players with rated fixtures</Text></View>
-            <View style={styles.average} accessibilityLabel={avg === null || difficultyIndex === null ? 'Average fixture difficulty unavailable' : `Average fixture difficulty ${avg.toFixed(1)}, ${averageLabels[difficultyIndex].toLowerCase()}`}><Text style={styles.averageLabel}>AVG FDR</Text><Text style={[styles.averageValue, difficultyIndex !== null && { color: averageTones[difficultyIndex] }]}>{avg === null ? '—' : avg.toFixed(1)}</Text><Text style={[styles.averageCategory, difficultyIndex !== null && { color: averageTones[difficultyIndex] }]}>{difficultyIndex === null ? 'NO DATA' : averageLabels[difficultyIndex]}</Text></View><Ionicons name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+            <View style={styles.average} accessibilityLabel={avg === null || difficultyIndex === null ? 'Average fixture difficulty unavailable' : `Average fixture difficulty ${avg.toFixed(1)}, ${difficultyLabel.toLowerCase()} in this league`}><Text style={styles.averageLabel}>AVG FDR</Text><Text style={[styles.averageValue, difficultyIndex !== null && { color: averageTones[difficultyIndex] }]}>{avg === null ? '—' : avg.toFixed(1)}</Text><Text style={[styles.averageCategory, difficultyIndex !== null && { color: averageTones[difficultyIndex] }]}>{difficultyLabel}</Text></View><Ionicons name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
           </TouchableOpacity>
           {isOpen ? <View style={styles.playerList}>{team.players.length === 0 ? <Text style={styles.message}>No players in this squad yet.</Text> : groups.map(group => {
             const players = team.players.filter(player => (player.element_type === 'GK' ? 'GKP' : player.element_type) === group.key);
