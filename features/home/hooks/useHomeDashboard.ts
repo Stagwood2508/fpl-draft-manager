@@ -497,7 +497,7 @@ export function useHomeDashboard(currentUserId: string | null, activeLeagueId: s
           homeScore: item.home_score === null || item.home_score === undefined ? null : Number(item.home_score),
           awayScore: item.away_score === null || item.away_score === undefined ? null : Number(item.away_score),
           kickoffTime: item.kickoff_time || null,
-          isFinished: Boolean(item.is_finished),
+          isFinished: Boolean(item.is_finished || item.is_finished_provisional),
         })) : [],
         nextEvent,
         lineup: {
