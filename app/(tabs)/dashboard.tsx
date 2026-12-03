@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   type ColorValue,
@@ -157,6 +157,7 @@ export default function HomeDashboardScreen() {
   const [mobilePanel, setMobilePanel] = useState<'TABLE' | 'ACTIVITY'>('TABLE');
   const [draftShortcutIds, setDraftShortcutIds] = useState<HomeShortcutId[]>(DEFAULT_HOME_SHORTCUTS);
   const [clockNow, setClockNow] = useState(() => Date.now());
+  const fixtureRibbonRef = useRef<ScrollView>(null);
   const { shortcutIds, saveShortcuts, saving: shortcutsSaving } = useHomeShortcuts(currentUserId);
   const { unreadCount: loungeUnread } = useLeagueLoungeUnread(activeLeagueId, currentUserId);
   const {
@@ -201,11 +202,16 @@ export default function HomeDashboardScreen() {
       const leftIsLive = !left.isFinished && (left.homeScore !== null || left.awayScore !== null);
       const rightIsLive = !right.isFinished && (right.homeScore !== null || right.awayScore !== null);
       if (leftIsLive !== rightIsLive) return leftIsLive ? -1 : 1;
+      if (left.isFinished !== right.isFinished) return left.isFinished ? 1 : -1;
       const leftKickoff = left.kickoffTime ? new Date(left.kickoffTime).getTime() : Number.MAX_SAFE_INTEGER;
       const rightKickoff = right.kickoffTime ? new Date(right.kickoffTime).getTime() : Number.MAX_SAFE_INTEGER;
       return leftKickoff - rightKickoff || left.id - right.id;
     })
   ), [premierLeagueFixtures]);
+  const firstPremierLeagueFixtureId = orderedPremierLeagueFixtures[0]?.id;
+  useEffect(() => {
+    fixtureRibbonRef.current?.scrollTo({ x: 0, animated: false });
+  }, [firstPremierLeagueFixtureId]);
   const mobilePanelLimit = isWeb
     ? 4
     : height >= 800 ? 5 : height >= 690 ? 4 : 3;
@@ -406,7 +412,7 @@ export default function HomeDashboardScreen() {
         </View>
         <Text style={styles.liveScoreRibbonMeta}>{orderedPremierLeagueFixtures.length} FIXTURES</Text>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.liveScoreRibbonList}>
+      <ScrollView ref={fixtureRibbonRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.liveScoreRibbonList}>
         {orderedPremierLeagueFixtures.map(item => {
           const started = item.homeScore !== null || item.awayScore !== null;
           return (
