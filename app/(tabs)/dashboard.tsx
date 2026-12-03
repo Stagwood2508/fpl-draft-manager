@@ -22,6 +22,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import DraftCountdownCard from '@/components/DraftCountdownCard';
+import DashboardMatchPoints from '@/components/DashboardMatchPoints';
 import FirstVisitGuide from '@/components/FirstVisitGuide';
 import NotificationBell from '@/components/NotificationBell';
 import PlayerHeadshot from '@/components/PlayerHeadshot';
@@ -152,6 +153,7 @@ export default function HomeDashboardScreen() {
   const [leaguePickerOpen, setLeaguePickerOpen] = useState(false);
   const [shortcutPickerOpen, setShortcutPickerOpen] = useState(false);
   const [announcementOpen, setAnnouncementOpen] = useState(false);
+  const [expandedLiveFixture, setExpandedLiveFixture] = useState<string | null>(null);
   const [mobilePanel, setMobilePanel] = useState<'TABLE' | 'ACTIVITY'>('TABLE');
   const [draftShortcutIds, setDraftShortcutIds] = useState<HomeShortcutId[]>(DEFAULT_HOME_SHORTCUTS);
   const [clockNow, setClockNow] = useState(() => Date.now());
@@ -247,6 +249,10 @@ export default function HomeDashboardScreen() {
     : null;
 
   const openMyMatch = () => {
+    if (fixtureIsLive && fixture) {
+      setExpandedLiveFixture(current => current === fixture.id ? null : fixture.id);
+      return;
+    }
     if (!fixture) {
       router.push('/(tabs)/league/matches');
       return;
@@ -319,9 +325,14 @@ export default function HomeDashboardScreen() {
     );
   }
 
+  const expandedPoints = (item: NonNullable<typeof fixture>) => activeLeagueId && expandedLiveFixture === item.id ? (
+    <DashboardMatchPoints key={`${activeLeagueId}-${item.id}`} leagueId={activeLeagueId} gameweek={item.gameweek} fixtureId={item.id} homeName={item.homeTeamName} awayName={item.awayTeamName} initialSide={item.awayUserId === currentUserId ? 'AWAY' : 'HOME'} isLeagueAverage={item.isLeagueAverage} />
+  ) : null;
+
   const fixtureCard = (
+    <View style={isDesktop && styles.fixtureCardDesktop}>
     <TouchableOpacity
-      style={[styles.fixtureCard, isDesktop && styles.fixtureCardDesktop]}
+      style={styles.fixtureCard}
       onPress={openMyMatch}
       activeOpacity={0.8}
     >
@@ -376,10 +387,12 @@ export default function HomeDashboardScreen() {
       )}
 
       <View style={styles.cardLinkRow}>
-        <Text style={styles.cardLinkText}>VIEW MATCH CENTRE</Text>
+        <Text style={styles.cardLinkText}>{fixtureIsLive ? (expandedLiveFixture === fixture?.id ? 'HIDE PLAYER POINTS' : 'VIEW PLAYER POINTS') : 'VIEW MATCH CENTRE'}</Text>
         <Ionicons name="arrow-forward" size={14} color={appColors.accent} />
       </View>
     </TouchableOpacity>
+    {fixtureIsLive && fixture ? expandedPoints(fixture) : null}
+    </View>
   );
 
   const matchdayScoreRibbon = orderedPremierLeagueFixtures.length > 0 ? (
@@ -433,10 +446,10 @@ export default function HomeDashboardScreen() {
       <View style={styles.liveMatchList}>
         {otherLeagueFixtures.map(item => {
           return (
+            <View key={item.id}>
             <TouchableOpacity
-              key={item.id}
               style={styles.liveMatchRow}
-              onPress={() => router.push({ pathname: '/(tabs)/league/matches', params: { fixtureId: item.id, gameweek: String(item.gameweek) } } as any)}
+              onPress={() => setExpandedLiveFixture(current => current === item.id ? null : item.id)}
               activeOpacity={0.78}
               accessibilityLabel={`View ${item.homeTeamName} versus ${item.awayTeamName}`}
             >
@@ -453,8 +466,10 @@ export default function HomeDashboardScreen() {
                   {item.awayTeamName}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={15} color={appColors.textDisabled} />
+              <Ionicons name={expandedLiveFixture === item.id ? 'chevron-up' : 'chevron-down'} size={15} color={appColors.textDisabled} />
             </TouchableOpacity>
+            {expandedPoints(item)}
+            </View>
           );
         })}
       </View>
@@ -825,7 +840,7 @@ export default function HomeDashboardScreen() {
               ) : (
                 <View style={[styles.mobileDashboard, isWeb && styles.mobileDashboardWeb]}>
                   <View style={styles.mobileMatchCard}>
-                    <TouchableOpacity onPress={openMyMatch} activeOpacity={0.8} style={styles.mobileMatchPressArea} accessibilityLabel="View your matchup and player points">
+                    <TouchableOpacity onPress={openMyMatch} activeOpacity={0.8} style={styles.mobileMatchPressArea} accessibilityLabel={fixtureIsLive ? 'Show or hide your matchup player points' : 'View your matchup'} accessibilityState={fixtureIsLive ? { expanded: expandedLiveFixture === fixture?.id } : undefined}>
                     <View style={styles.mobileMatchHeading}>
                       <View>
                         <Text style={styles.eyebrow}>
@@ -871,7 +886,10 @@ export default function HomeDashboardScreen() {
                     ) : (
                       <Text style={styles.mobileFixtureEmpty}>Fixture awaiting generation</Text>
                     )}
+                    {fixtureIsLive && fixture ? <View style={[styles.cardLinkRow, { paddingHorizontal: appSpacing.md, paddingBottom: appSpacing.md }]}><Text style={styles.cardLinkText}>{expandedLiveFixture === fixture.id ? 'HIDE PLAYER POINTS' : 'VIEW PLAYER POINTS'}</Text><Ionicons name={expandedLiveFixture === fixture.id ? 'chevron-up' : 'chevron-down'} size={14} color={appColors.accent} /></View> : null}
                     </TouchableOpacity>
+
+                    {fixtureIsLive && fixture ? expandedPoints(fixture) : null}
 
                     <View style={styles.mobileDeadlineRow}>
                       <Ionicons name={deadlinePassed ? 'lock-closed' : 'time-outline'} size={16} color={deadlinePassed ? appColors.warning : appColors.accent} />
