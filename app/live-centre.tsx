@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import LeagueMatches from '@/features/live/components/LeagueMatches';
 import LeagueStandings from '@/features/live/components/LeagueStandings';
+import LiveActivity from '@/features/live/components/LiveActivity';
 import { useAppTheme } from '@/features/appearance/hooks/useAppTheme';
 import { AppColors } from '@/constants/theme';
 
@@ -14,7 +15,7 @@ export default function LiveCentreScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { state } = useLocalSearchParams<{ state?: string }>();
-  const [section, setSection] = useState<'MATCHES' | 'TABLE'>('MATCHES');
+  const [section, setSection] = useState<'MATCHES' | 'TABLE' | 'ACTIVITY'>('MATCHES');
   return <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
     <View style={styles.header}>
       <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/dashboard')} accessibilityLabel="Close live centre" style={styles.back}><Ionicons name="arrow-back" size={22} color={colors.textPrimary} /></TouchableOpacity>
@@ -23,9 +24,9 @@ export default function LiveCentreScreen() {
     </View>
     <Text style={styles.caption}>Scores and standings remain provisional until confirmed.</Text>
     <View style={styles.tabs} accessibilityRole="tablist">
-      {([{ key: 'MATCHES', label: 'MATCHES' }, { key: 'TABLE', label: 'LIVE TABLE' }] as const).map(item => <TouchableOpacity key={item.key} accessibilityRole="tab" accessibilityState={{ selected: section === item.key }} onPress={() => setSection(item.key)} style={[styles.tab, section === item.key && styles.activeTab]}><Text style={[styles.tabText, section === item.key && styles.activeText]}>{item.label}</Text></TouchableOpacity>)}
+      {([{ key: 'MATCHES', label: 'MATCHES' }, { key: 'TABLE', label: 'LIVE TABLE' }, { key: 'ACTIVITY', label: 'ACTIVITY' }] as const).map(item => <TouchableOpacity key={item.key} accessibilityRole="tab" accessibilityState={{ selected: section === item.key }} onPress={() => setSection(item.key)} style={[styles.tab, section === item.key && styles.activeTab]}><Text style={[styles.tabText, section === item.key && styles.activeText]}>{item.label}</Text></TouchableOpacity>)}
     </View>
-    <View style={styles.body}>{section === 'MATCHES' ? <LeagueMatches liveCentre /> : <LeagueStandings liveCentre />}</View>
+    <View style={styles.body}>{section === 'MATCHES' ? <LeagueMatches liveCentre /> : section === 'TABLE' ? <LeagueStandings liveCentre /> : <LiveActivity />}</View>
   </View>;
 }
 
