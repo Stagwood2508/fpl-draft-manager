@@ -17,6 +17,7 @@ import { supabase } from '@/utils/supabase';
 import { AppColors } from '@/constants/theme';
 import { useAppTheme } from '@/features/appearance/hooks/useAppTheme';
 import PlayerCardModal from '@/components/PlayerCardModal';
+import PlayerHeadshot from '@/components/PlayerHeadshot';
 
 interface PlayerAsset {
   id: number;
@@ -24,6 +25,9 @@ interface PlayerAsset {
   element_type: string; // 'GKP' | 'DEF' | 'MID' | 'FWD'
   team_short_name?: string;
   team_name?: string;
+  code?: number | null;
+  photo_code?: number | null;
+  team_id?: number | null;
 }
 
 interface FreeAgentClaimModalProps {
@@ -109,13 +113,21 @@ export default function FreeAgentClaimModal({
             id,
             web_name,
             element_type,
-            team_name
+            team_name,
+            team_short_name,
+            code,
+            photo_code,
+            team_id
           )
         `)
         .eq('league_id', activeLid)
         .eq('user_id', authData.user.id);
 
       if (rosterErr) throw rosterErr;
+
+      const { data: overrides, error: overrideError } = await supabase.from('league_player_overrides').select('player_id, custom_position').eq('league_id', activeLid);
+      if (overrideError) throw overrideError;
+      const positionsByPlayer = new Map((overrides || []).map((item: any) => [Number(item.player_id), item.custom_position]));
 
       const formattedRoster = (rosterData || [])
         .reduce<PlayerAsset[]>((players, r: any) => {
@@ -124,8 +136,11 @@ export default function FreeAgentClaimModal({
           players.push({
             id: p.id,
             web_name: p.web_name,
-            element_type: p.element_type || 'FWD',
-            team_short_name: p.team_name ? p.team_name.slice(0, 3).toUpperCase() : 'PL',
+            element_type: positionsByPlayer.get(Number(p.id)) || p.element_type || 'FWD',
+            team_short_name: p.team_short_name || (p.team_name ? p.team_name.slice(0, 3).toUpperCase() : 'PL'),
+            code: p.code,
+            photo_code: p.photo_code,
+            team_id: p.team_id,
           });
           return players;
         }, []);
@@ -268,6 +283,7 @@ export default function FreeAgentClaimModal({
               >
                 <Ionicons name="information-circle-outline" size={20} color={colors.accent} />
               </TouchableOpacity>
+              <View style={styles.playerPhoto}><PlayerHeadshot code={targetPlayer.code} photoCode={targetPlayer.photo_code} teamId={targetPlayer.team_id} style={styles.playerPhotoImage} fallbackSize={30} /></View>
               <View style={styles.playerInfoLeft}>
                 <Text style={styles.addPlayerName}>{targetPlayer.web_name}</Text>
                 <Text style={styles.addPlayerMeta}>
@@ -319,7 +335,8 @@ export default function FreeAgentClaimModal({
                     >
                       <Ionicons name="information-circle-outline" size={20} color={colors.accent} />
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.dropPlayerSelect} onPress={() => setSelectedDropPlayerId(player.id)}>
+                    <View style={styles.playerPhoto}><PlayerHeadshot code={player.code} photoCode={player.photo_code} teamId={player.team_id} style={styles.playerPhotoImage} fallbackSize={30} /></View>
+                    <TouchableOpacity style={styles.dropPlayerSelect} onPress={() => setSelectedDropPlayerId(player.id)} accessibilityRole="button" accessibilityState={{ selected: isSelected }} accessibilityLabel={`Select ${player.web_name} to release`}>
                       <Text
                         style={[
                           styles.dropPlayerName,
@@ -443,6 +460,8 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     flex: 1,
   },
   playerInfoButton: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center', marginRight: 3 },
+  playerPhoto: { width: 36, height: 36, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', backgroundColor: colors.surfaceMuted, marginRight: 8 },
+  playerPhotoImage: { width: 36, height: 36 },
   dropPlayerSelect: { flex: 1, minWidth: 0, justifyContent: 'center' },
   addPlayerName: {
     color: colors.textPrimary,
@@ -491,8 +510,8 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   dropPlayerCardMobile: { paddingVertical: 6, paddingHorizontal: 8, marginBottom: 3 },
   dropPlayerCardShortMobile: { paddingVertical: 4, marginBottom: 2 },
   dropPlayerCardSelected: {
-    borderColor: colors.danger,
-    backgroundColor: colors.dangerSoft,
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
   },
   dropPlayerCardDisabled: {
     opacity: 0.3,
@@ -505,7 +524,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     fontWeight: '700',
   },
   dropPlayerNameSelected: {
-    color: colors.danger,
+    color: colors.accent,
     fontWeight: '900',
   },
   disabledText: {

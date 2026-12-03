@@ -31,6 +31,8 @@ import { getPlayerAvailabilityMarker } from '@/utils/playerAvailability';
 interface PlayerAsset {
   id: number;
   code?: number;
+  photo_code?: number | null;
+  team_id?: number | null;
   web_name: string;
   first_name: string;
   second_name: string;
@@ -346,7 +348,7 @@ export default function PlayerPoolScreen() {
       const [playersResponse, currentStatsResponse, previousStatsResponse] = await Promise.all([
         supabase
           .from('players')
-          .select('id, code, web_name, first_name, second_name, team_name, team_short_name, element_type, draft_rank, status, news, chance_of_playing_this_round, chance_of_playing_next_round')
+          .select('id, code, photo_code, team_id, web_name, first_name, second_name, team_name, team_short_name, element_type, draft_rank, status, news, chance_of_playing_this_round, chance_of_playing_next_round')
           .eq('is_active', true)
           .order('web_name', { ascending: true }),
         supabase.rpc('get_player_pool_current_stats', { p_through_gameweek: resolvedGameweek }),
@@ -533,11 +535,12 @@ export default function PlayerPoolScreen() {
       setWaiverSubmitError(null);
       setLoading(true);
       
-      const { data: rosterData } = await supabase
+      const { data: rosterData, error: rosterError } = await supabase
         .from('rosters')
-        .select('player_id, players(id, first_name, second_name, web_name, element_type, team_name, code)')
+        .select('player_id, players(id, first_name, second_name, web_name, element_type, team_name, team_short_name, code, photo_code, team_id)')
         .eq('user_id', currentUserId)
         .eq('league_id', activeLeagueId);
+      if (rosterError) throw rosterError;
 
       const structured = (rosterData || [])
         .map((r: any) => Array.isArray(r.players) ? r.players[0] : r.players)
@@ -951,7 +954,7 @@ export default function PlayerPoolScreen() {
                   </TouchableOpacity>
                   <Text style={styles.waiverCardLabel}>CLAIM</Text>
                   <View style={styles.waiverPlayerPhoto}>
-                    <PlayerHeadshot code={selectedPoolPlayer.code} fallbackSize={44} />
+                    <PlayerHeadshot code={selectedPoolPlayer.code} photoCode={selectedPoolPlayer.photo_code} teamId={selectedPoolPlayer.team_id} style={styles.waiverHeadshot} fallbackSize={44} />
                   </View>
                   <Text style={styles.waiverCardPlayerName} numberOfLines={1}>{selectedPoolPlayer.web_name}</Text>
                   <View style={styles.waiverCardMetaRow}>
@@ -972,7 +975,7 @@ export default function PlayerPoolScreen() {
                       return (
                         <>
                           <View style={styles.waiverPlayerPhoto}>
-                            <PlayerHeadshot code={p?.code} fallbackSize={44} />
+                            <PlayerHeadshot code={p?.code} photoCode={p?.photo_code} teamId={p?.team_id} style={styles.waiverHeadshot} fallbackSize={44} />
                           </View>
                           <Text style={[styles.waiverCardPlayerName, { color: colors.danger }]} numberOfLines={1}>{p?.web_name}</Text>
                           <View style={styles.waiverCardMetaRow}>
@@ -1034,7 +1037,7 @@ export default function PlayerPoolScreen() {
                         accessibilityLabel={`Select ${player.web_name} to release`}
                       >
                         <View style={styles.waiverPlayerSelectPhoto}>
-                          <PlayerHeadshot code={player.code} fallbackSize={34} />
+                          <PlayerHeadshot code={player.code} photoCode={player.photo_code} teamId={player.team_id} style={styles.waiverListHeadshot} fallbackSize={30} />
                         </View>
                         <View style={styles.waiverPlayerSelectIdentity}>
                           <Text style={[styles.rosterSelectName, isSelected && styles.rosterSelectNameActive]} numberOfLines={1}>{player.web_name}</Text>
@@ -1199,6 +1202,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   waiverCardInfoButton: { position: 'absolute', top: 5, left: 5, width: 29, height: 29, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   waiverCardLabel: { alignSelf: 'flex-start', color: colors.textMuted, fontSize: 8, fontWeight: '900', letterSpacing: 0.6, marginBottom: 4 },
   waiverPlayerPhoto: { width: 48, height: 48, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden', borderRadius: 24, backgroundColor: colors.surfaceRaised, marginBottom: 5 },
+  waiverHeadshot: { width: 48, height: 48 },
   waiverCardPlayerName: { width: '100%', color: colors.accent, fontSize: 13, fontWeight: '900', textAlign: 'center' },
   waiverCardMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, width: '100%', marginTop: 4 },
   waiverCardMeta: { flexShrink: 1, color: colors.textMuted, fontSize: 9, fontWeight: '800', textTransform: 'uppercase' },
@@ -1214,16 +1218,17 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   waiverSelectionCount: { color: colors.accent, fontSize: 9, fontWeight: '900', textTransform: 'uppercase', paddingBottom: 1 },
   rosterSelectorViewport: { flex: 1, minHeight: 180 },
   rosterSelectorList: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 10, backgroundColor: colors.backgroundDeep },
-  rosterSelectorGrid: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', padding: 7, gap: 7 },
-  waiverPlayerSelectCard: { minHeight: 62, position: 'relative', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, overflow: 'hidden' },
-  waiverPlayerSelectCardMobile: { width: '48.8%' },
-  waiverPlayerSelectCardDesktop: { width: '32.5%' },
+  rosterSelectorGrid: { padding: 7, gap: 4 },
+  waiverPlayerSelectCard: { minHeight: 46, position: 'relative', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 6, overflow: 'hidden' },
+  waiverPlayerSelectCardMobile: { width: '100%' },
+  waiverPlayerSelectCardDesktop: { width: '100%' },
   waiverPlayerSelectCardActive: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  waiverPlayerSelectTrigger: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingLeft: 7, paddingRight: 30 },
+  waiverPlayerSelectTrigger: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingLeft: 40, paddingRight: 10 },
   waiverPlayerSelectPhoto: { width: 36, height: 36, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden', borderRadius: 18, backgroundColor: colors.surfaceRaised, marginRight: 7 },
-  waiverPlayerSelectIdentity: { flex: 1, minWidth: 0 },
-  waiverPlayerSelectMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
-  rosterInfoButton: { position: 'absolute', top: 3, right: 2, width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  waiverListHeadshot: { width: 36, height: 36 },
+  waiverPlayerSelectIdentity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  waiverPlayerSelectMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  rosterInfoButton: { position: 'absolute', top: 7, left: 5, width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   rosterSelectName: { color: colors.textPrimary, fontSize: 11, fontWeight: '900' },
   rosterSelectNameActive: { color: colors.accent },
   rosterSelectTeam: { flexShrink: 1, color: colors.textMuted, fontSize: 8, fontWeight: '800', textTransform: 'uppercase' },
